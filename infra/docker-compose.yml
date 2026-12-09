@@ -28,7 +28,9 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       PATH_SHAPE_MUNICIPIOS: ${PATH_SHAPE_MUNICIPIOS:-/workspace/data-lake/bronze/geodata/municipios/uf=PR/ano=2024}
       PATH_MAPPED_CSV: ${PATH_MAPPED_CSV:-/workspace/data-lake/prata/dados_mapeados.csv}
+      PATH_VACANCIES_CSV: ${PATH_VACANCIES_CSV:-/workspace/data-lake/prata/vacantes.csv}
       DEFAULT_UF: ${DEFAULT_UF:-PR}
+      MIN_CELL_SIZE: ${MIN_CELL_SIZE:-5}
       MIGRATIONS_DIR: /workspace/database/migrations
     volumes:
       - ..:/workspace

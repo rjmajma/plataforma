@@ -1,3 +1,5 @@
+import { useI18n } from "../../../i18n/context";
+
 type TreemapScaleMode = "global" | "robust" | "custom";
 
 interface ColorScaleControlsProps {
@@ -17,10 +19,6 @@ interface ColorScaleControlsProps {
   activeMax: number;
 }
 
-function formatBRL(value: number) {
-  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
-
 export function ColorScaleControls({
   showToggle = true,
   advancedEnabled,
@@ -37,16 +35,18 @@ export function ColorScaleControls({
   activeMin,
   activeMax,
 }: ColorScaleControlsProps) {
+  const { t, money } = useI18n();
+  const formatBRL = (value: number) => money(value);
   return (
     <div className="mb-3 rounded-xl border border-[var(--dashboard-border)] bg-white px-3 py-3 shadow-[0_12px_28px_rgba(15,23,42,0.03)]">
       {showToggle ? (
         <div className="mb-3 flex items-center justify-between gap-3">
-          <p className="text-sm font-semibold text-[var(--dashboard-text)]">Advanced color scale</p>
+          <p className="text-sm font-semibold text-[var(--dashboard-text)]">{t("scale.advanced")}</p>
           <button
             type="button"
             role="switch"
             aria-checked={advancedEnabled}
-            aria-label="Advanced color scale"
+            aria-label={t("scale.advanced")}
             onClick={() => onAdvancedEnabledChange(!advancedEnabled)}
             className={`focus-ring relative inline-flex h-6 w-11 items-center rounded-full transition ${
               advancedEnabled ? "bg-[var(--dashboard-primary)]" : "bg-slate-300"
@@ -69,12 +69,12 @@ export function ColorScaleControls({
 
       {advancedEnabled ? (
         <div className="space-y-2">
-          <p className="text-sm font-semibold text-[var(--dashboard-text)]">Color scale normalization (Average wage, R$)</p>
+          <p className="text-sm font-semibold text-[var(--dashboard-text)]">{t("scale.normalization")}</p>
           <p className="text-xs text-[var(--dashboard-muted)]">
-            This does not filter data — it only changes how colors are mapped.
+            {t("scale.noFilter")}
           </p>
           <p className="text-xs text-[var(--dashboard-muted)]">
-            Current scale: {formatBRL(activeMin)} — {formatBRL(activeMax)}
+            {t("scale.current")}: {formatBRL(activeMin)} — {formatBRL(activeMax)}
           </p>
 
           <div className="grid gap-1 text-xs text-[var(--dashboard-text)]">
@@ -85,7 +85,7 @@ export function ColorScaleControls({
                 checked={scaleMode === "global"}
                 onChange={() => onScaleModeChange("global")}
               />
-              <span>Global (min–max)</span>
+              <span>{t("scale.global")}</span>
             </label>
             <label className="inline-flex items-center gap-2">
               <input
@@ -94,7 +94,7 @@ export function ColorScaleControls({
                 checked={scaleMode === "robust"}
                 onChange={() => onScaleModeChange("robust")}
               />
-              <span>Robust (P5–P95)</span>
+              <span>{t("scale.robust")}</span>
             </label>
             <label className="inline-flex items-center gap-2">
               <input
@@ -103,14 +103,14 @@ export function ColorScaleControls({
                 checked={scaleMode === "custom"}
                 onChange={() => onScaleModeChange("custom")}
               />
-              <span>Custom (slider)</span>
+              <span>{t("scale.custom")}</span>
             </label>
           </div>
 
           {scaleMode === "custom" ? (
             <div className="grid gap-1 pt-1">
               <input
-                aria-label="Custom minimum color scale"
+                aria-label={t("scale.customMin")}
                 className="w-full accent-sky-500"
                 type="range"
                 min={Math.floor(globalMin)}
@@ -122,7 +122,7 @@ export function ColorScaleControls({
                 }}
               />
               <input
-                aria-label="Custom maximum color scale"
+                aria-label={t("scale.customMax")}
                 className="w-full accent-emerald-500"
                 type="range"
                 min={Math.floor(globalMin)}
@@ -137,7 +137,7 @@ export function ColorScaleControls({
           ) : null}
 
           <p className="pt-1 text-[11px] text-[var(--dashboard-muted)]">
-            Global: {formatBRL(globalMin)} — {formatBRL(globalMax)} | Robust: {formatBRL(robustMin)} —{" "}
+            {t("scale.globalShort")}: {formatBRL(globalMin)} — {formatBRL(globalMax)} | {t("scale.robustShort")}: {formatBRL(robustMin)} —{" "}
             {formatBRL(robustMax)}
           </p>
         </div>

@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { I18nProvider } from "./i18n/I18nProvider";
 import { Dashboard } from "./pages/Dashboard";
 import { MapPage } from "./pages/MapPage";
 import "./App.css";
@@ -20,11 +21,13 @@ function AppRoutes() {
 
 function App() {
   return (
-    <ErrorBoundary>
-      <BrowserRouter>
-        <AppRoutes />
-      </BrowserRouter>
-    </ErrorBoundary>
+    <I18nProvider>
+      <ErrorBoundary>
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+      </ErrorBoundary>
+    </I18nProvider>
   );
 }
 

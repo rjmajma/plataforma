@@ -25,6 +25,12 @@ import {
   type TopCountryRow,
   type TreemapSectorCountryRow,
   DashboardTableRowSchema,
+  OccupationByCountrySchema,
+  OccupationDemandRowSchema,
+  TopOccupationRowSchema,
+  type OccupationByCountry,
+  type OccupationDemandRow,
+  type TopOccupationRow,
 } from "./schemas";
 
 export interface EmptyAwareRows<T> {
@@ -162,4 +168,30 @@ export async function setMapCompetencia(uf: string, competenciamov: string): Pro
     body: JSON.stringify({ uf, competenciamov }),
   });
   return parseOrThrow(MapSetCompetenciaSchema, data, "/api/map/set_competencia");
+}
+
+export async function getOccupationDemand(
+  uf: string,
+  competencia: string,
+  topN: number
+): Promise<EmptyAwareRows<OccupationDemandRow>> {
+  const params = new URLSearchParams({ uf, competencia, top_n: String(topN) });
+  const data = await requestJson<unknown>(`/api/dashboard/occupation_demand?${params}`);
+  return parseOrThrow(EmptyAwareRowsSchema(OccupationDemandRowSchema), data, "/api/dashboard/occupation_demand");
+}
+
+export async function getTopOccupations(
+  uf: string,
+  competencia: string,
+  topN: number
+): Promise<EmptyAwareRows<TopOccupationRow>> {
+  const params = new URLSearchParams({ uf, competencia, top_n: String(topN) });
+  const data = await requestJson<unknown>(`/api/dashboard/top_occupations?${params}`);
+  return parseOrThrow(EmptyAwareRowsSchema(TopOccupationRowSchema), data, "/api/dashboard/top_occupations");
+}
+
+export async function getOccupationByCountry(uf: string, competencia: string): Promise<OccupationByCountry> {
+  const params = new URLSearchParams({ uf, competencia });
+  const data = await requestJson<unknown>(`/api/dashboard/occupation_by_country?${params}`);
+  return parseOrThrow(OccupationByCountrySchema, data, "/api/dashboard/occupation_by_country");
 }

@@ -22,3 +22,5 @@ data-lake/bronze/**/*.cpg
 # OS
 .DS_Store
 Thumbs.db
+!data-lake/prata/dados_mapeados.csv
+!data-lake/prata/vacantes.csv

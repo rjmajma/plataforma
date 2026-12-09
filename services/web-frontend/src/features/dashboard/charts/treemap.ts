@@ -19,16 +19,29 @@ export const TREEMAP_MOCK_ROWS: TreemapSectorCountryRow[] = [
   { secao: "Construcao", pais: "Argentina", contagem: 40, salario_medio: 2600 },
 ];
 
+export interface TreemapLabels {
+  secao: (value: string) => string;
+  pais: (value: string) => string;
+  emptyRows: string;
+}
+
+const IDENTITY_LABELS: TreemapLabels = {
+  secao: (v) => v,
+  pais: (v) => v,
+  emptyRows: "No rows for secao × pais for these filters.",
+};
+
 export function prepareTreemap(
   sourceRows: TreemapSectorCountryRow[] | null,
-  mockEnabled: boolean
+  mockEnabled: boolean,
+  labels: TreemapLabels = IDENTITY_LABELS
 ): TreemapPrepared {
   try {
     const rows = (mockEnabled ? TREEMAP_MOCK_ROWS : sourceRows ?? []).filter(
       (r) => r.secao.trim() && r.pais.trim() && Number.isFinite(r.contagem) && r.contagem > 0
     );
     if (rows.length === 0) {
-      return { empty: "No rows for secao × pais for these filters." };
+      return { empty: labels.emptyRows };
     }
 
     const salaries = rows.map((r) => r.salario_medio).filter((v): v is number => v !== null && Number.isFinite(v));
@@ -65,16 +78,17 @@ export function prepareTreemap(
         withSalario.length > 0
           ? withSalario.reduce((s, c) => s + (c.salario ?? 0) * c.value, 0) / withSalario.reduce((s, c) => s + c.value, 0)
           : robustMin;
+      const secaoLabel = labels.secao(secao);
       return {
-        name: secao,
+        name: secaoLabel,
         value: [sectorTotal, sectorAvgSalary],
-        secao,
+        secao: secaoLabel,
         salario: sectorAvgSalary,
         children: list.map((c) => ({
-          name: c.pais,
+          name: labels.pais(c.pais),
           value: [c.value, c.salario ?? robustMin],
           salario: c.salario,
-          secao,
+          secao: secaoLabel,
         })),
       };
     });

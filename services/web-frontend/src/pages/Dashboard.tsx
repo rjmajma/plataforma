@@ -14,18 +14,12 @@ import { Input } from "../components/ui/input";
 import { PageShell } from "../components/layout/PageShell";
 import { TopNav } from "../components/layout/TopNav";
 import { useDashboardData } from "../hooks/useDashboardData";
-
-function brNumber(value: number | null | undefined) {
-  if (value == null) return "—";
-  return value.toLocaleString("pt-BR");
-}
-
-function brCurrency(value: number | null | undefined) {
-  if (value == null) return "—";
-  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
+import { useI18n } from "../i18n/context";
+import { LaborDemandSection } from "../features/dashboard/LaborDemandSection";
+import { SiteFooter } from "../components/layout/SiteFooter";
 
 export function Dashboard() {
+  const { t, num, money, month } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
   const filter = filterStateFromSearchParams(searchParams);
   const [topCountriesN, setTopCountriesN] = useState(10);
@@ -98,10 +92,10 @@ export function Dashboard() {
             <div className="mx-auto w-full max-w-[1360px] space-y-6 px-4 py-6 md:px-8 md:py-8">
               <section className="space-y-1">
                 <h1 className="text-4xl font-bold tracking-tight text-[var(--dashboard-text)] md:text-5xl">
-                  Plataforma de Inteligência Migratória
+                  {t("page.title")}
                 </h1>
                 <p className="text-base text-[var(--dashboard-muted)] md:text-lg">
-                  Plataforma de acesso a dados migratórios do estado do Paraná
+                  {t("page.subtitle")}
                 </p>
               </section>
 
@@ -114,7 +108,7 @@ export function Dashboard() {
                   extraControls={
                     <>
                       <div className="min-w-[150px] flex-1 space-y-1 md:max-w-[180px]">
-                        <label className="text-xs font-semibold text-[var(--dashboard-muted)]">Top N Países</label>
+                        <label className="text-xs font-semibold text-[var(--dashboard-muted)]">{t("filters.topCountries")}</label>
                         <Input
                           type="number"
                           min={5}
@@ -125,7 +119,7 @@ export function Dashboard() {
                         />
                       </div>
                       <div className="min-w-[170px] flex-1 space-y-1 md:max-w-[210px]">
-                        <label className="text-xs font-semibold text-[var(--dashboard-muted)]">Top N Municípios</label>
+                        <label className="text-xs font-semibold text-[var(--dashboard-muted)]">{t("filters.topMunicipios")}</label>
                         <Input
                           type="number"
                           min={5}
@@ -147,46 +141,55 @@ export function Dashboard() {
 
           <section className="grid grid-cols-1 gap-x-10 gap-y-8 py-10 md:grid-cols-2 md:py-12">
             <KpiCard
-              title="Total registros"
-              subtitle="Total de vínculos considerados no recorte atual."
-              value={brNumber(kpis?.total_records)}
+              title={t("kpi.hires.title")}
+              subtitle={t("kpi.hires.subtitle", { separations: num(kpis?.separations) })}
+              value={num(kpis?.hires)}
               kind="total"
             />
             <KpiCard
-              title="Salário médio (R$)"
-              subtitle="Remuneração média mensal observada no período selecionado."
-              value={brCurrency(kpis?.salary_mean)}
+              title={t("kpi.vacancies.title")}
+              subtitle={t("kpi.vacancies.subtitle")}
+              value={num(kpis?.vacancies)}
+              kind="total"
+            />
+            <KpiCard
+              title={t("kpi.mean.title")}
+              subtitle={t("kpi.mean.subtitle")}
+              value={money(kpis?.salary_mean)}
               kind="mean"
             />
             <KpiCard
-              title="Salário mediano (R$)"
-              subtitle="Valor central da distribuição salarial da amostra."
-              value={brCurrency(kpis?.salary_median)}
+              title={t("kpi.median.title")}
+              subtitle={t("kpi.median.subtitle")}
+              value={money(kpis?.salary_median)}
               kind="median"
             />
             <KpiCard
-              title="Salário P90 (R$)"
-              subtitle="Faixa salarial de referência dos 10% maiores salários."
-              value={brCurrency(kpis?.salary_p90)}
+              title={t("kpi.p90.title")}
+              subtitle={t("kpi.p90.subtitle")}
+              value={money(kpis?.salary_p90)}
               kind="p90"
             />
             <KpiCard
-              title="Número de países"
-              subtitle="Quantidade de nacionalidades presentes nos registros."
-              value={brNumber(kpis?.countries_count)}
+              title={t("kpi.countries.title")}
+              subtitle={t("kpi.countries.subtitle")}
+              value={num(kpis?.countries_count)}
               kind="countries"
             />
           </section>
 
           {kpis && kpis.missing_fields.length > 0 ? (
             <EmptyState
-              title="KPIs com dados parciais"
-              message="Alguns indicadores foram calculados com informação incompleta."
+              title={t("kpi.partial.title")}
+              message={t("kpi.partial.message")}
               missingFields={kpis.missing_fields}
             />
           ) : null}
 
+          <LaborDemandSection uf={filter.uf} competencia={filter.competencia} />
+
           <DashboardCharts
+            period={filter.competencia ? month(filter.competencia) : ""}
             topCountries={topCountries}
             salaryByAgeGender={salaryByAgeGender}
             salaryBoxByEducation={salaryBoxByEducation}
@@ -203,17 +206,19 @@ export function Dashboard() {
               type="button"
               className="bg-violet-500 font-semibold text-white hover:bg-violet-600 border-violet-500"
             >
-              {showTable ? "Ocultar tabela (amostra)" : "Ver tabela (amostra DB)"}
+              {showTable ? t("table.hide") : t("table.show")}
             </Button>
             {showTable && (
               <div className="rounded-[var(--dashboard-radius-card)] border border-[var(--dashboard-border)] bg-[var(--dashboard-card)] p-4 shadow-[0_14px_32px_rgba(15,23,42,0.032)]">
                 <p className="mb-2 text-sm font-semibold text-[var(--dashboard-text)]">
-                  Tabela — {filter.uf} {filter.competencia ? `| ${filter.competencia}` : ""}
+                  {t("table.title")} — {filter.uf} {filter.competencia ? `| ${month(filter.competencia)}` : ""}
                 </p>
                 <DashboardDataTable tableRows={tableRows} />
               </div>
             )}
           </section>
+
+          <SiteFooter />
         </motion.div>
       </PageShell>
       </div>

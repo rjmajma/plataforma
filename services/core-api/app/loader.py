@@ -3,7 +3,13 @@ Loader commands:
   python -m app.loader load-geo       # shapefile -> internal.geo_municipios
   python -m app.loader load-geo-ibge  # IBGE (geobr) -> geo when there is no .shp
   python -m app.loader load-caged       # CSV -> internal.fact_caged_municipio_mes
-  python -m app.loader load-all        # geo (shapefile or IBGE fallback) + load-caged
+  python -m app.loader load-vacancies  # vacantes.csv -> internal.fact_vacantes (optional)
+  python -m app.loader load-all        # geo (shapefile or IBGE fallback) + load-caged + vacancies
+
+Column names are source-neutral: the loader accepts the Spanish names below
+(mes, movimiento, estado, pais_origen, sector, ocupacion, ...) as well as the
+original CAGED/Portuguese names, so data from other countries' public
+employment records can be mapped without code changes.
 """
 import argparse
 import logging
@@ -22,37 +28,50 @@ from app.normalize import normalize_municipio
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
 
-# Required columns for CAGED CSV ingestion. Map canonical names -> accepted aliases.
+# Columns for hire/separation records. Internal (canonical) names stay as they were;
+# the CSV may use any alias. First match wins.
 REQUIRED_CAGED_COLUMNS = [
     "competenciamov",
     "saldomovimentacao",
     "uf",
     "municipio",
     "pais",
-    "continente",
     "secao",
-    "categoria",
     "sexo",
     "nivel_instrucao",
     "faixa_etaria",
-    "racacor",
     "salario",
 ]
-# Optional aliases (e.g. if CSV uses different naming). First match wins.
+# Not every country's public data has these; missing ones are stored as empty.
+OPTIONAL_CAGED_COLUMNS = ["continente", "categoria", "racacor", "ocupacion"]
+
 COLUMN_ALIASES = {
-    "competenciamov": ["competenciamov", "competencia", "competência"],
-    "saldomovimentacao": ["saldomovimentacao", "saldo_movimentacao", "saldo"],
-    "uf": ["uf", "sigla_uf", "estado"],
+    "competenciamov": ["mes", "periodo", "competenciamov", "competencia", "competência"],
+    "saldomovimentacao": ["movimiento", "movimento", "saldomovimentacao", "saldo_movimentacao", "saldo"],
+    "uf": ["estado", "departamento", "uf", "sigla_uf"],
     "municipio": ["municipio", "município", "municipio_nome"],
-    "pais": ["pais", "país", "pais_origem"],
-    "continente": ["continente"],
-    "secao": ["secao", "seção", "secao_cnae"],
-    "categoria": ["categoria"],
+    "pais": ["pais_origen", "pais", "país", "pais_origem", "nacionalidad"],
+    "continente": ["region_origen", "continente"],
+    "secao": ["sector", "secao", "seção", "secao_cnae"],
+    "categoria": ["tipo_contrato", "categoria"],
     "sexo": ["sexo"],
-    "nivel_instrucao": ["nivel_instrucao", "nivel_instrução", "escolaridade"],
-    "faixa_etaria": ["faixa_etaria", "faixa etaria", "faixa_etária"],
-    "racacor": ["racacor", "raça_cor", "raca_cor"],
+    "nivel_instrucao": ["nivel_educativo", "nivel_instrucao", "nivel_instrução", "escolaridade"],
+    "faixa_etaria": ["grupo_edad", "faixa_etaria", "faixa etaria", "faixa_etária"],
+    "racacor": ["grupo_etnico", "racacor", "raça_cor", "raca_cor"],
     "salario": ["salario", "salário", "salario_fixo", "valorsalariofixo"],
+    "ocupacion": ["ocupacion", "ocupação", "ocupacao", "cbo2002ocupacao"],
+}
+
+VACANCY_COLUMNS = {
+    "competenciamov": ["mes", "periodo", "competenciamov", "competencia"],
+    "uf": ["estado", "departamento", "uf"],
+    "municipio": ["municipio", "município"],
+    "ocupacion": ["ocupacion", "ocupação", "ocupacao"],
+    "vacantes": ["vacantes", "vagas"],
+}
+OPTIONAL_VACANCY_COLUMNS = {
+    "secao": ["sector", "secao", "seção"],
+    "salario_ofertado": ["salario_ofrecido", "salario_ofertado", "salario"],
 }
 
 UF_CODES = {
@@ -92,39 +111,55 @@ BRAZIL_STATE_TO_UF = {
 }
 
 
-def _resolve_csv_columns(raw_columns: list[str]) -> dict[str, str]:
+def _find_column(raw_set: set[str], aliases: list[str]) -> str | None:
+    """Case-insensitive match of the first alias present in the CSV header."""
+    for alias in aliases:
+        for r in raw_set:
+            if r.upper() == alias.upper():
+                return r
+    return None
+
+
+def _resolve_columns(
+    raw_columns: list[str],
+    required: dict[str, list[str]],
+    optional: dict[str, list[str]] | None = None,
+    label: str = "CSV",
+) -> dict[str, str]:
     """
     Resolve CSV column names to canonical names using aliases.
-    Returns dict: canonical_name -> actual_csv_column_name.
+    Returns dict: canonical_name -> actual_csv_column_name (optional columns only if present).
     Raises ValueError with clear message if any required column is missing.
     """
     raw_set = {str(c).strip() for c in raw_columns}
-    resolved = {}
+    resolved: dict[str, str] = {}
     missing = []
-
-    for canonical in REQUIRED_CAGED_COLUMNS:
-        aliases = COLUMN_ALIASES.get(canonical, [canonical])
-        found = None
-        for alias in aliases:
-            # Case-insensitive match
-            for r in raw_set:
-                if r.upper() == alias.upper():
-                    found = r
-                    break
-            if found:
-                break
+    for canonical, aliases in required.items():
+        found = _find_column(raw_set, aliases)
         if found:
             resolved[canonical] = found
         else:
             missing.append(canonical)
-
     if missing:
         raise ValueError(
-            f"CSV missing required columns: {missing}. "
+            f"{label} missing required columns: {missing}. "
             f"Available columns: {sorted(raw_set)}. "
-            f"Consider adding aliases in loader.py COLUMN_ALIASES if the CSV uses different names."
+            f"Accepted names: { {c: required[c] for c in missing} }"
         )
+    for canonical, aliases in (optional or {}).items():
+        found = _find_column(raw_set, aliases)
+        if found:
+            resolved[canonical] = found
     return resolved
+
+
+def _resolve_csv_columns(raw_columns: list[str]) -> dict[str, str]:
+    return _resolve_columns(
+        raw_columns,
+        {c: COLUMN_ALIASES.get(c, [c]) for c in REQUIRED_CAGED_COLUMNS},
+        {c: COLUMN_ALIASES.get(c, [c]) for c in OPTIONAL_CAGED_COLUMNS},
+        label="Employment CSV",
+    )
 
 
 def _normalize_text(value: str) -> str:
@@ -297,6 +332,9 @@ def load_caged() -> None:
     )
     # Rename to canonical names for downstream processing
     df = df.rename(columns={v: k for k, v in col_map.items()})
+    for optional_col in OPTIONAL_CAGED_COLUMNS:
+        if optional_col not in df.columns:
+            df[optional_col] = None
     uf_before = sorted(df["uf"].dropna().astype(str).map(_normalize_text).unique().tolist())
     logger.info("UF values before normalization (sample=%s, total=%s)", uf_before[:20], len(uf_before))
 
@@ -321,47 +359,55 @@ def load_caged() -> None:
     df["saldomovimentacao"] = pd.to_numeric(df["saldomovimentacao"], errors="coerce").fillna(0).astype("int64")
     df["salario_parsed"] = df["salario"].map(parse_salary)
 
-    agg = df.groupby(["uf", "competenciamov", "municipio_norm"], as_index=False)["saldomovimentacao"].sum()
-    agg.columns = ["uf", "competenciamov", "municipio_norm", "saldo_sum"]
+    agg = (
+        df.groupby(["uf", "competenciamov", "municipio_norm"], as_index=False)
+        .agg(saldo_sum=("saldomovimentacao", "sum"), registros=("saldomovimentacao", "size"))
+    )
+    # Map layer: leave out municipality-months with too few records to publish safely.
+    min_cell = max(settings.min_cell_size, 1)
+    suppressed = int((agg["registros"] < min_cell).sum())
+    agg = agg[agg["registros"] >= min_cell][["uf", "competenciamov", "municipio_norm", "saldo_sum"]]
+    if suppressed:
+        logger.info("Map layer: %s municipality-months with fewer than %s records left out", suppressed, min_cell)
 
     with get_conn() as conn:
         conn.execute("TRUNCATE internal.fact_caged_municipio_mes")
         conn.execute("TRUNCATE internal.fact_caged_dashboard_rows")
-        for _, row in agg.iterrows():
-            conn.execute(
+        def _clean(v):
+            return None if v is None or (isinstance(v, float) and v != v) else v
+
+        with conn.cursor() as cur:
+            cur.executemany(
                 """
                 INSERT INTO internal.fact_caged_municipio_mes (uf, competenciamov, municipio_norm, saldo_sum)
                 VALUES (%s, %s, %s, %s)
                 """,
-                (row["uf"], row["competenciamov"], row["municipio_norm"], int(row["saldo_sum"])),
+                [
+                    (r.uf, r.competenciamov, r.municipio_norm, int(r.saldo_sum))
+                    for r in agg.itertuples(index=False)
+                ],
             )
-
-        for _, row in df.iterrows():
-            conn.execute(
+            cur.executemany(
                 """
                 INSERT INTO internal.fact_caged_dashboard_rows (
                     uf, competenciamov, municipio_norm, municipio_raw,
                     pais, continente, secao, categoria, sexo, nivel_instrucao,
-                    faixa_etaria, racacor, salario, saldomovimentacao
+                    faixa_etaria, racacor, salario, saldomovimentacao, ocupacion
                 )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 """,
-                (
-                    row.get("uf"),
-                    row.get("competenciamov"),
-                    row.get("municipio_norm"),
-                    row.get("municipio_raw"),
-                    row.get("pais"),
-                    row.get("continente"),
-                    row.get("secao"),
-                    row.get("categoria"),
-                    row.get("sexo"),
-                    row.get("nivel_instrucao"),
-                    row.get("faixa_etaria"),
-                    row.get("racacor"),
-                    row.get("salario_parsed"),
-                    int(row.get("saldomovimentacao", 0)),
-                ),
+                [
+                    tuple(
+                        _clean(v)
+                        for v in (
+                            r.uf, r.competenciamov, r.municipio_norm, r.municipio_raw,
+                            r.pais, r.continente, r.secao, r.categoria, r.sexo, r.nivel_instrucao,
+                            r.faixa_etaria, r.racacor, r.salario_parsed,
+                        )
+                    )
+                    + (int(r.saldomovimentacao), _clean(r.ocupacion))
+                    for r in df.itertuples(index=False)
+                ],
             )
 
     logger.info("Loaded %s aggregated rows into internal.fact_caged_municipio_mes", len(agg))
@@ -405,6 +451,59 @@ def load_caged() -> None:
             logger.warning("... and %s more", len(unmatched) - 50)
 
 
+def load_vacancies() -> None:
+    """Load registered job vacancies (optional). Skips quietly if the file is absent."""
+    path_str = settings.vacancies_csv_path
+    path = Path(path_str) if path_str else None
+    if not path or not path.exists():
+        logger.warning("No vacancies file at %s; skipping vacancies.", path_str or "(unset)")
+        return
+
+    import pandas as pd
+
+    default_uf = normalize_uf(settings.default_uf)
+    header = pd.read_csv(path, nrows=0)
+    col_map = _resolve_columns(list(header.columns), VACANCY_COLUMNS, OPTIONAL_VACANCY_COLUMNS, label="Vacancies CSV")
+    df = pd.read_csv(path, usecols=list(col_map.values()), dtype=str)
+    df = df.rename(columns={v: k for k, v in col_map.items()})
+    for optional_col in OPTIONAL_VACANCY_COLUMNS:
+        if optional_col not in df.columns:
+            df[optional_col] = None
+
+    df["uf"] = df["uf"].apply(normalize_uf)
+    df = df[df["uf"] == default_uf].copy()
+    df["competenciamov"] = df["competenciamov"].astype(str).str.strip().str.replace(
+        r"^(\d{4})(\d{2})$", r"\1-\2", regex=True
+    )
+    df["municipio_raw"] = df["municipio"].fillna("").astype(str)
+    df["municipio_norm"] = df["municipio"].map(lambda x: normalize_municipio(str(x)) if pd.notna(x) else "")
+    df["vacantes"] = pd.to_numeric(df["vacantes"], errors="coerce").fillna(0).astype("int64")
+    df["salario_ofertado"] = df["salario_ofertado"].map(lambda v: parse_salary(v) if isinstance(v, str) else None)
+    df = df[(df["vacantes"] > 0) & df["ocupacion"].notna()]
+
+    with get_conn() as conn:
+        conn.execute("TRUNCATE internal.fact_vacantes")
+        with conn.cursor() as cur:
+            cur.executemany(
+                """
+                INSERT INTO internal.fact_vacantes (
+                    uf, competenciamov, municipio_norm, municipio_raw, ocupacion, secao, vacantes, salario_ofertado
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                [
+                    (
+                        r.uf, r.competenciamov, r.municipio_norm, r.municipio_raw, r.ocupacion,
+                        r.secao if isinstance(r.secao, str) else None,
+                        int(r.vacantes),
+                        None if r.salario_ofertado is None or r.salario_ofertado != r.salario_ofertado else r.salario_ofertado,
+                    )
+                    for r in df.itertuples(index=False)
+                ],
+            )
+    logger.info("Loaded %s rows (%s vacancies) into internal.fact_vacantes", len(df), int(df["vacantes"].sum()))
+
+
 def load_all() -> None:
     run_migrations(_migrations_dir())
     path = Path(settings.path_shape_municipios)
@@ -418,6 +517,7 @@ def load_all() -> None:
         )
         load_geo_from_ibge()
     load_caged()  # already updates current_competencia and refreshes mv_current_caged_layer
+    load_vacancies()
     logger.info("load-all finished.")
 
 
@@ -425,7 +525,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Data loader for geospatial analytics MVP")
     parser.add_argument(
         "command",
-        choices=["load-geo", "load-geo-ibge", "load-caged", "load-all"],
+        choices=["load-geo", "load-geo-ibge", "load-caged", "load-vacancies", "load-all"],
         help="Loader command",
     )
     args = parser.parse_args()
@@ -439,6 +539,9 @@ def main() -> None:
     elif args.command == "load-caged":
         run_migrations(_migrations_dir())
         load_caged()
+    elif args.command == "load-vacancies":
+        run_migrations(_migrations_dir())
+        load_vacancies()
     elif args.command == "load-all":
         load_all()
 

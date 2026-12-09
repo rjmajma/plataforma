@@ -11,10 +11,23 @@ class Settings(BaseSettings):
 
     path_shape_municipios: str = ""
     path_mapped_csv: str = ""
+    path_vacancies_csv: str = ""  # Optional. Defaults to vacantes.csv next to PATH_MAPPED_CSV.
     default_uf: str = "PR"
+    # Groups with fewer records than this are left out of API responses so that
+    # small counts cannot point to identifiable people. Set to 0 to disable.
+    min_cell_size: int = 5
     migrations_dir: str = ""  # If set (e.g. in Docker), use instead of repo-relative path
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8", "extra": "ignore"}
+
+    @property
+    def vacancies_csv_path(self) -> str:
+        if self.path_vacancies_csv:
+            return self.path_vacancies_csv
+        if self.path_mapped_csv:
+            from pathlib import Path as _P
+            return str(_P(self.path_mapped_csv).with_name("vacantes.csv"))
+        return ""
 
     @property
     def database_url(self) -> str:

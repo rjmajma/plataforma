@@ -17,6 +17,12 @@ export const dashboardKeys = {
   heatmap: (uf: string, competencia: string) => [...dashboardKeys.all, "heatmap", uf, competencia] as const,
   topMunicipios: (uf: string, competencia: string, topN: number) =>
     [...dashboardKeys.all, "topMunicipios", uf, competencia, topN] as const,
+  occupationDemand: (uf: string, competencia: string, topN: number) =>
+    [...dashboardKeys.all, "occupationDemand", uf, competencia, topN] as const,
+  topOccupations: (uf: string, competencia: string, topN: number) =>
+    [...dashboardKeys.all, "topOccupations", uf, competencia, topN] as const,
+  occupationByCountry: (uf: string, competencia: string) =>
+    [...dashboardKeys.all, "occupationByCountry", uf, competencia] as const,
   table: (uf: string, competencia: string, limit: number, offset: number, sort: string) =>
     [...dashboardKeys.all, "table", uf, competencia, limit, offset, sort] as const,
 };

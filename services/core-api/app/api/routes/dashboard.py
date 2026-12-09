@@ -6,6 +6,8 @@ from app.services.dashboard_service import (
     heatmap_salary_sector_age,
     kpi_panel,
     kpis,
+    occupation_by_country,
+    occupation_demand,
     ranking,
     salary_box_by_education,
     salary_by_age_gender,
@@ -15,6 +17,7 @@ from app.services.dashboard_service import (
     top_bottom,
     top_countries,
     top_municipios_mov,
+    top_occupations,
     treemap_sector_country,
 )
 
@@ -148,3 +151,31 @@ def dashboard_table_route(
     sort: str = Query("saldo_sum:desc"),
 ):
     return dashboard_table(uf, competencia, limit, offset, sort)
+
+
+@router.get("/api/dashboard/occupation_demand")
+def dashboard_occupation_demand(
+    uf: str = Query("PR"),
+    competencia: str = Query(..., description="YYYY-MM"),
+    top_n: int = Query(10, ge=1, le=50),
+):
+    return occupation_demand(uf, competencia, top_n)
+
+
+@router.get("/api/dashboard/top_occupations")
+def dashboard_top_occupations(
+    uf: str = Query("PR"),
+    competencia: str = Query(..., description="YYYY-MM"),
+    top_n: int = Query(10, ge=1, le=50),
+):
+    return top_occupations(uf, competencia, top_n)
+
+
+@router.get("/api/dashboard/occupation_by_country")
+def dashboard_occupation_by_country(
+    uf: str = Query("PR"),
+    competencia: str = Query(..., description="YYYY-MM"),
+    top_countries_n: int = Query(6, ge=1, le=20),
+    top_occupations_n: int = Query(8, ge=1, le=20),
+):
+    return occupation_by_country(uf, competencia, top_countries_n, top_occupations_n)

@@ -19,6 +19,32 @@ export const DashboardKpiPanelSchema = z.object({
   salary_median: z.number().nullable(),
   salary_p90: z.number().nullable(),
   countries_count: z.number(),
+  hires: z.number().optional(),
+  separations: z.number().optional(),
+  vacancies: z.number().nullable().optional(),
+  missing_fields: z.array(z.string()),
+});
+
+export const OccupationDemandRowSchema = z.object({
+  ocupacion: z.string(),
+  vacantes: z.number(),
+  contrataciones: z.number(),
+  salario_ofertado: z.number().nullable(),
+  salario_contratacion: z.number().nullable(),
+});
+
+export const TopOccupationRowSchema = z.object({
+  ocupacion: z.string(),
+  contrataciones: z.number(),
+  desvinculaciones: z.number(),
+  saldo: z.number(),
+  salario_medio: z.number().nullable(),
+});
+
+export const OccupationByCountrySchema = z.object({
+  rows: z.array(z.string()),
+  cols: z.array(z.string()),
+  values: z.array(z.array(z.number().nullable())),
   missing_fields: z.array(z.string()),
 });
 
@@ -105,3 +131,6 @@ export type HeatmapSalarySectorAge = z.infer<typeof HeatmapSalarySectorAgeSchema
 export type TopBottomRow = z.infer<typeof TopBottomRowSchema>;
 export type DashboardTableRow = z.infer<typeof DashboardTableRowSchema>;
 export type MapSetCompetencia = z.infer<typeof MapSetCompetenciaSchema>;
+export type OccupationDemandRow = z.infer<typeof OccupationDemandRowSchema>;
+export type TopOccupationRow = z.infer<typeof TopOccupationRowSchema>;
+export type OccupationByCountry = z.infer<typeof OccupationByCountrySchema>;

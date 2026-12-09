@@ -4,6 +4,7 @@ import { useAvailableCompetencias, useAvailableUFs } from "../lib/query/hooks";
 import { cn } from "../lib/utils";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { ErrorPanel } from "./common/ErrorPanel";
+import { useI18n } from "../i18n/context";
 
 /** Valor interno do Radix Select quando não há competência na lista (não exibir literalmente na UI). */
 const COMPETENCIA_EMPTY_SENTINEL = "__none__";
@@ -32,6 +33,7 @@ export function FilterBar({
   inline = false,
   extraControls,
 }: FilterBarProps) {
+  const { t, month } = useI18n();
   const qUfs = useAvailableUFs();
   const qCompetencias = useAvailableCompetencias();
 
@@ -80,29 +82,29 @@ export function FilterBar({
     if (showMapHint && onCompetenciaChangeForMap) onCompetenciaChangeForMap(currentUf, competencia);
   };
 
-  if (loading) return <div className="text-sm text-muted">Carregando filtros...</div>;
+  if (loading) return <div className="text-sm text-muted">{t("filters.loading")}</div>;
 
   return (
     <div className={cn("space-y-3", className)}>
-      {metaError ? <ErrorPanel title="Falha ao carregar filtros" message={metaError} /> : null}
+      {metaError ? <ErrorPanel title={t("filters.loadError")} message={metaError} /> : null}
       {isEmpty && !metaError ? (
         <div className="rounded-md border border-dashed border-border p-3 text-sm text-muted" role="status">
-          Nenhum dado disponível. Execute o loader e confira /api/debug/counts.
+          {t("filters.noData")}
         </div>
       ) : null}
       <div className={cn("flex flex-wrap items-end gap-3", inline ? "md:flex-nowrap" : "")}>
         <div className="min-w-[130px] flex-1 space-y-1 md:max-w-[180px]">
-          <label className={cn("text-xs", inline ? "font-semibold text-[var(--dashboard-muted)]" : "text-muted")}>UF</label>
+          <label className={cn("text-xs", inline ? "font-semibold text-[var(--dashboard-muted)]" : "text-muted")}>{t("filters.uf")}</label>
           <Select value={currentUf} onValueChange={handleUfChange} disabled={ufs.length === 0}>
             <SelectTrigger
-              aria-label="Selecionar UF"
+              aria-label={t("filters.selectUf")}
               className={cn(
                 inline
                   ? "h-10 rounded-[var(--dashboard-radius-input)] border-[var(--dashboard-border)] bg-white text-[var(--dashboard-text)]"
                   : undefined
               )}
             >
-              <SelectValue placeholder="UF" />
+              <SelectValue placeholder={t("filters.uf")} />
             </SelectTrigger>
             <SelectContent>
               {(ufs.length ? ufs : ["PR"]).map((u) => (
@@ -115,7 +117,7 @@ export function FilterBar({
         </div>
         <div className="min-w-[190px] flex-1 space-y-1 md:max-w-[220px]">
           <label className={cn("text-xs", inline ? "font-semibold text-[var(--dashboard-muted)]" : "text-muted")}>
-            Competência
+            {t("filters.competencia")}
           </label>
           <Select
             value={currentCompetencia || COMPETENCIA_EMPTY_SENTINEL}
@@ -123,19 +125,19 @@ export function FilterBar({
             disabled={competencias.length === 0}
           >
             <SelectTrigger
-              aria-label="Selecionar competência"
+              aria-label={t("filters.selectCompetencia")}
               className={cn(
                 inline
                   ? "h-10 rounded-[var(--dashboard-radius-input)] border-[var(--dashboard-border)] bg-white text-[var(--dashboard-text)]"
                   : undefined
               )}
             >
-              <SelectValue placeholder="Competência" />
+              <SelectValue placeholder={t("filters.competencia")} />
             </SelectTrigger>
             <SelectContent>
               {(competencias.length ? competencias : [COMPETENCIA_EMPTY_SENTINEL]).map((c) => (
                 <SelectItem key={c || "empty"} value={c}>
-                  {c === COMPETENCIA_EMPTY_SENTINEL ? "—" : c || "—"}
+                  {c === COMPETENCIA_EMPTY_SENTINEL ? "—" : c ? month(c) : "—"}
                 </SelectItem>
               ))}
             </SelectContent>

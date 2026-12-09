@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
+import { useI18n } from "../../../i18n/context";
 
 interface FullscreenChartModalProps {
   isOpen: boolean;
@@ -19,6 +20,7 @@ export function FullscreenChartModal({
   returnFocusTo,
   children,
 }: FullscreenChartModalProps) {
+  const { t } = useI18n();
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const wasOpenRef = useRef(false);
 
@@ -86,7 +88,7 @@ export function FullscreenChartModal({
               <button
                 ref={closeButtonRef}
                 type="button"
-                aria-label="Close expanded chart"
+                aria-label={t("chart.close")}
                 className="focus-ring inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--dashboard-muted)] transition hover:bg-slate-100 hover:text-[var(--dashboard-text)]"
                 onClick={onClose}
               >

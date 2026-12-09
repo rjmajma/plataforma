@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "../../../components/ui
 import { EmptyState } from "../../../components/common/EmptyState";
 import { ErrorPanel } from "../../../components/common/ErrorPanel";
 import { Skeleton } from "../../../components/common/Skeleton";
+import { useI18n } from "../../../i18n/context";
 
 interface ChartCardProps {
   chartId: string;
@@ -18,6 +19,7 @@ interface ChartCardProps {
 }
 
 export function ChartCard({ chartId, title, subtitle, headerExtra, loading, error, empty, children, className, onExpand }: ChartCardProps) {
+  const { t } = useI18n();
   const canExpand = Boolean(!loading && !error && !empty && children && onExpand);
   return (
     <Card
@@ -34,8 +36,8 @@ export function ChartCard({ chartId, title, subtitle, headerExtra, loading, erro
             <div className="flex items-center gap-1.5">
             <button
               type="button"
-              aria-label="Download chart"
-              title="Download chart"
+              aria-label={t("chart.download")}
+              title={t("chart.download")}
               className="focus-ring inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--dashboard-muted)] transition hover:bg-slate-100 hover:text-[var(--dashboard-text)]"
             >
               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -44,8 +46,8 @@ export function ChartCard({ chartId, title, subtitle, headerExtra, loading, erro
             </button>
             <button
               type="button"
-              aria-label="Expand chart"
-              title="Expand chart"
+              aria-label={t("chart.expand")}
+              title={t("chart.expand")}
               disabled={!canExpand}
               onClick={(event) => {
                 if (!onExpand) return;

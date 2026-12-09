@@ -6,6 +6,9 @@ import {
   getDashboardSummary,
   getDashboardTable,
   getHeatmapSalarySectorAge,
+  getOccupationByCountry,
+  getOccupationDemand,
+  getTopOccupations,
   getSalaryBoxByEducation,
   getSalaryByAgeGender,
   getTimeseriesSaldo,
@@ -117,5 +120,29 @@ export function useDashboardTable(uf: string, competencia: string, limit = 1000,
 export function useSetMapCompetenciaMutation() {
   return useMutation({
     mutationFn: ({ uf, competenciamov }: { uf: string; competenciamov: string }) => setMapCompetencia(uf, competenciamov),
+  });
+}
+
+export function useOccupationDemand(uf: string, competencia: string, topN: number) {
+  return useQuery({
+    queryKey: dashboardKeys.occupationDemand(uf, competencia, topN),
+    queryFn: () => getOccupationDemand(uf, competencia, topN),
+    enabled: Boolean(uf && competencia),
+  });
+}
+
+export function useTopOccupations(uf: string, competencia: string, topN: number) {
+  return useQuery({
+    queryKey: dashboardKeys.topOccupations(uf, competencia, topN),
+    queryFn: () => getTopOccupations(uf, competencia, topN),
+    enabled: Boolean(uf && competencia),
+  });
+}
+
+export function useOccupationByCountry(uf: string, competencia: string) {
+  return useQuery({
+    queryKey: dashboardKeys.occupationByCountry(uf, competencia),
+    queryFn: () => getOccupationByCountry(uf, competencia),
+    enabled: Boolean(uf && competencia),
   });
 }

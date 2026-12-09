@@ -13,46 +13,38 @@ import type { EmptyAwareRows } from "../../lib/api/client";
 import { Input } from "../../components/ui/input";
 import { TableContainer, Table, TBody, TD, TH, THead, TR } from "../../components/ui/table";
 import { EmptyState } from "../../components/common/EmptyState";
+import { useI18n } from "../../i18n/context";
 
 interface DashboardDataTableProps {
   tableRows: EmptyAwareRows<DashboardTableRow> | null;
 }
 
-function brNumber(value: number | null | undefined) {
-  if (value == null) return "—";
-  return value.toLocaleString("pt-BR");
-}
-
-function brCurrency(value: number | null | undefined) {
-  if (value == null) return "—";
-  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
-
 const helper = createColumnHelper<DashboardTableRow>();
 
 export function DashboardDataTable({ tableRows }: DashboardDataTableProps) {
+  const { t, num, money } = useI18n();
   const [globalFilter, setGlobalFilter] = useState("");
 
   const columns = useMemo(
     () => [
       helper.accessor("municipio", {
-        header: "Município",
+        header: t("table.municipio"),
         cell: (info) => info.getValue(),
       }),
       helper.accessor("saldo_sum", {
-        header: "Saldo",
-        cell: (info) => brNumber(info.getValue()),
+        header: t("table.saldo"),
+        cell: (info) => num(info.getValue()),
       }),
       helper.accessor("salario_medio", {
-        header: "Salário médio",
-        cell: (info) => brCurrency(info.getValue()),
+        header: t("table.meanSalary"),
+        cell: (info) => money(info.getValue()),
       }),
       helper.accessor("registros", {
-        header: "Registros",
-        cell: (info) => brNumber(info.getValue()),
+        header: t("table.records"),
+        cell: (info) => num(info.getValue()),
       }),
     ],
-    []
+    [t, num, money]
   );
 
   const rows = tableRows?.rows ?? [];
@@ -81,8 +73,8 @@ export function DashboardDataTable({ tableRows }: DashboardDataTableProps) {
   if (rows.length === 0) {
     return (
       <EmptyState
-        title="Tabela sem dados"
-        message="A consulta não retornou linhas para estes filtros."
+        title={t("table.emptyTitle")}
+        message={t("table.emptyMessage")}
         missingFields={tableRows.missing_fields}
       />
     );
@@ -93,8 +85,8 @@ export function DashboardDataTable({ tableRows }: DashboardDataTableProps) {
       <Input
         value={globalFilter}
         onChange={(e) => setGlobalFilter(e.target.value)}
-        placeholder="Filtrar por município..."
-        aria-label="Filtrar tabela por município"
+        placeholder={t("table.filterPlaceholder")}
+        aria-label={t("table.filterLabel")}
         className="max-w-sm"
       />
       <TableContainer className="max-h-[520px]" ref={tableContainerRef}>
@@ -161,8 +153,8 @@ export function DashboardDataTable({ tableRows }: DashboardDataTableProps) {
       </TableContainer>
       {tableRows.missing_fields.length > 0 ? (
         <EmptyState
-          title="Tabela com dados parciais"
-          message="Alguns campos necessários para análise estão incompletos."
+          title={t("table.partialTitle")}
+          message={t("table.partialMessage")}
           missingFields={tableRows.missing_fields}
         />
       ) : null}

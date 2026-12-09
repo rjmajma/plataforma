@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { TopNav } from "../components/layout/TopNav";
 import { useDashboardSummary, useSetMapCompetenciaMutation } from "../lib/query/hooks";
+import { useI18n } from "../i18n/context";
 
 const TILES_URL = import.meta.env.VITE_TILES_URL || "http://localhost:8080";
 const LAYER_ID = "caged_saldo";
@@ -14,6 +15,7 @@ const PR_BOUNDS: [[number, number], [number, number]] = [[-54, -27], [-48, -22]]
 const TILES_TEMPLATE = `${TILES_URL}/maps/municipios/{z}/{x}/{y}.pbf`;
 
 export function MapPage() {
+  const { t, num } = useI18n();
   const [searchParams] = useSearchParams();
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -289,7 +291,7 @@ export function MapPage() {
         >
           <strong>{tooltip.municipio}</strong>
           <br />
-          Saldo: {tooltip.saldo_sum.toLocaleString("pt-BR")}
+          {t("tooltip.saldo")}: {num(tooltip.saldo_sum)}
         </div>
       )}
       </motion.div>

@@ -1,6 +1,9 @@
 import logging
 
 from app.repositories.dashboard_repository import (
+    get_occupation_by_country_rows,
+    get_occupation_demand_rows,
+    get_top_occupations_rows,
     get_dashboard_kpis_rows,
     get_dashboard_ranking_rows,
     get_dashboard_summary_row,
@@ -115,6 +118,9 @@ def kpi_panel(uf: str, competencia: str) -> dict:
         "salary_median": float(row["salary_median"]) if row["salary_median"] is not None else None,
         "salary_p90": float(row["salary_p90"]) if row["salary_p90"] is not None else None,
         "countries_count": int(row["countries_count"] or 0),
+        "hires": int(row["hires"] or 0),
+        "separations": int(row["separations"] or 0),
+        "vacancies": int(row["vacancies"]) if row["vacancies"] is not None else None,
         "missing_fields": missing,
     }
 
@@ -220,3 +226,65 @@ def dashboard_table(uf: str, competencia: str, limit: int, offset: int, sort: st
 
     rows = get_dashboard_table_rows(uf, competencia, limit, offset, sql_field, sql_dir)
     return {"rows": rows, "missing_fields": [] if rows else ["municipio", "saldomovimentacao"]}
+
+
+def _num(v):
+    return float(v) if v is not None else None
+
+
+def occupation_demand(uf: str, competencia: str, top_n: int) -> dict:
+    rows = [
+        {
+            "ocupacion": r["ocupacion"],
+            "vacantes": int(r["vacantes"]),
+            "contrataciones": int(r["contrataciones"]),
+            "salario_ofertado": _num(r["salario_ofertado"]),
+            "salario_contratacion": _num(r["salario_contratacion"]),
+        }
+        for r in get_occupation_demand_rows(uf, competencia, top_n)
+    ]
+    return {"rows": rows, "missing_fields": [] if rows else ["vacantes", "ocupacion"]}
+
+
+def top_occupations(uf: str, competencia: str, top_n: int) -> dict:
+    rows = [
+        {
+            "ocupacion": r["ocupacion"],
+            "contrataciones": int(r["contrataciones"]),
+            "desvinculaciones": int(r["desvinculaciones"]),
+            "saldo": int(r["saldo"]),
+            "salario_medio": _num(r["salario_medio"]),
+        }
+        for r in get_top_occupations_rows(uf, competencia, top_n)
+    ]
+    return {"rows": rows, "missing_fields": [] if rows else ["ocupacion"]}
+
+
+def occupation_by_country(uf: str, competencia: str, top_countries_n: int, top_occupations_n: int) -> dict:
+    """
+    Share of each country's migrant hires going to each occupation, for the
+    countries and occupations with the most hires. Values are percentages (0-100).
+    """
+    raw = get_occupation_by_country_rows(uf, competencia)
+    if not raw:
+        return {"rows": [], "cols": [], "values": [], "missing_fields": ["ocupacion", "pais"]}
+
+    by_country: dict[str, int] = {}
+    by_occupation: dict[str, int] = {}
+    for r in raw:
+        n = int(r["contrataciones"])
+        by_country[r["pais"]] = int(r["total_pais"])  # includes groups too small to show
+        by_occupation[r["ocupacion"]] = by_occupation.get(r["ocupacion"], 0) + n
+
+    countries = sorted(by_country, key=lambda k: (-by_country[k], k))[:top_countries_n]
+    occupations = sorted(by_occupation, key=lambda k: (-by_occupation[k], k))[:top_occupations_n]
+    lookup = {(r["pais"], r["ocupacion"]): int(r["contrataciones"]) for r in raw}
+
+    values = []
+    for c in countries:
+        total = by_country[c]
+        values.append([
+            round(100 * lookup[(c, o)] / total, 1) if (c, o) in lookup else None
+            for o in occupations
+        ])
+    return {"rows": countries, "cols": occupations, "values": values, "missing_fields": []}

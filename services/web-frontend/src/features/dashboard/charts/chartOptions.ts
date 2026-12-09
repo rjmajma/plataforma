@@ -8,8 +8,14 @@ import type {
 } from "../../../lib/api/schemas";
 import type { EmptyAwareRows } from "../../../lib/api/client";
 import { educationLabelInfo, faixaEtariaOrder, normalizeText } from "./chartHelpers";
+import type { I18n } from "../../../i18n/context";
 
-export function buildTopCountriesOption(topCountries: EmptyAwareRows<TopCountryRow> | null) {
+/** The parts of the i18n context the chart builders need. */
+export type ChartI18n = Pick<I18n, "lang" | "t" | "label" | "num" | "money" | "month">;
+
+const wholeReais = { maximumFractionDigits: 0, minimumFractionDigits: 0 };
+
+export function buildTopCountriesOption(topCountries: EmptyAwareRows<TopCountryRow> | null, i18n: ChartI18n) {
   const sortedRows = [...(topCountries?.rows ?? [])].sort((a, b) => b.total - a.total);
   return {
     darkMode: true,
@@ -23,7 +29,7 @@ export function buildTopCountriesOption(topCountries: EmptyAwareRows<TopCountryR
     yAxis: {
       type: "category",
       inverse: true,
-      data: sortedRows.map((r) => r.pais),
+      data: sortedRows.map((r) => i18n.label("pais", r.pais)),
       axisLabel: { color: "#334155" },
     },
     series: [{ type: "bar", data: sortedRows.map((r) => r.total), itemStyle: { color: "#86efac" } }],
@@ -31,7 +37,7 @@ export function buildTopCountriesOption(topCountries: EmptyAwareRows<TopCountryR
   };
 }
 
-export function buildAgeGenderOption(salaryByAgeGender: EmptyAwareRows<SalaryAgeGenderRow> | null) {
+export function buildAgeGenderOption(salaryByAgeGender: EmptyAwareRows<SalaryAgeGenderRow> | null, i18n: ChartI18n) {
   const rows = salaryByAgeGender?.rows ?? [];
   const sexes = [...new Set(rows.map((r) => r.sexo))];
   const faixas = [...new Set(rows.map((r) => r.faixa_etaria))].sort(
@@ -42,10 +48,10 @@ export function buildAgeGenderOption(salaryByAgeGender: EmptyAwareRows<SalaryAge
     backgroundColor: "transparent",
     tooltip: {
       trigger: "axis",
-      valueFormatter: (value: number | string) => `R$ ${Number(value).toLocaleString("pt-BR")}`,
+      valueFormatter: (value: number | string) => i18n.money(Number(value), wholeReais),
     },
     legend: {
-      data: sexes,
+      data: sexes.map((sexo) => i18n.label("sexo", sexo)),
       left: "center",
       bottom: 6,
       orient: "horizontal",
@@ -53,20 +59,20 @@ export function buildAgeGenderOption(salaryByAgeGender: EmptyAwareRows<SalaryAge
     },
     xAxis: {
       type: "category",
-      data: faixas,
+      data: faixas.map((faixa) => i18n.label("faixa_etaria", faixa)),
       axisLabel: { color: "#334155", interval: 0, rotate: 16, hideOverlap: true },
     },
     yAxis: {
       type: "value",
       axisLabel: {
         color: "#334155",
-        formatter: (value: number) => `R$ ${value.toLocaleString("pt-BR")}`,
+        formatter: (value: number) => i18n.money(value, wholeReais),
       },
       splitLine: { lineStyle: { color: "rgba(51,65,85,0.12)" } },
     },
     series: sexes.map((sexo) => ({
       type: "bar",
-      name: sexo,
+      name: i18n.label("sexo", sexo),
       data: faixas.map((faixa) => {
         const salario = rows.find((r) => r.sexo === sexo && r.faixa_etaria === faixa)?.salario_medio ?? 0;
         return Math.ceil(salario);
@@ -79,10 +85,10 @@ export function buildAgeGenderOption(salaryByAgeGender: EmptyAwareRows<SalaryAge
   };
 }
 
-export function buildBoxOption(salaryBoxByEducation: EmptyAwareRows<SalaryBoxEducationRow> | null) {
+export function buildBoxOption(salaryBoxByEducation: EmptyAwareRows<SalaryBoxEducationRow> | null, i18n: ChartI18n) {
   const rows = (salaryBoxByEducation?.rows ?? [])
     .map((row) => {
-      const { order, shortLabel } = educationLabelInfo(row.nivel_instrucao);
+      const { order, shortLabel } = educationLabelInfo(row.nivel_instrucao, i18n.lang);
       return { ...row, order, shortLabel };
     })
     .sort((a, b) => a.order - b.order || a.nivel_instrucao.localeCompare(b.nivel_instrucao));
@@ -103,13 +109,13 @@ export function buildBoxOption(salaryBoxByEducation: EmptyAwareRows<SalaryBoxEdu
         const row = rows[index];
         if (!row) return "";
         return [
-          `<b>${row.nivel_instrucao}</b>`,
-          `N: ${row.total.toLocaleString("pt-BR")}`,
-          `Mínimo: R$ ${Math.round(row.min_salary).toLocaleString("pt-BR")}`,
-          `Q1: R$ ${Math.round(row.q1_salary).toLocaleString("pt-BR")}`,
-          `Mediana: R$ ${Math.round(row.median_salary).toLocaleString("pt-BR")}`,
-          `Q3: R$ ${Math.round(row.q3_salary).toLocaleString("pt-BR")}`,
-          `Máximo: R$ ${Math.round(row.max_salary).toLocaleString("pt-BR")}`,
+          `<b>${i18n.label("nivel_instrucao", row.nivel_instrucao)}</b>`,
+          `${i18n.t("tooltip.n")}: ${i18n.num(row.total)}`,
+          `${i18n.t("tooltip.min")}: ${i18n.money(row.min_salary, wholeReais)}`,
+          `${i18n.t("tooltip.q1")}: ${i18n.money(row.q1_salary, wholeReais)}`,
+          `${i18n.t("tooltip.median")}: ${i18n.money(row.median_salary, wholeReais)}`,
+          `${i18n.t("tooltip.q3")}: ${i18n.money(row.q3_salary, wholeReais)}`,
+          `${i18n.t("tooltip.max")}: ${i18n.money(row.max_salary, wholeReais)}`,
         ].join("<br/>");
       },
     },
@@ -135,7 +141,7 @@ export function buildBoxOption(salaryBoxByEducation: EmptyAwareRows<SalaryBoxEdu
       axisTick: { show: false },
       axisLabel: {
         color: "#334155",
-        formatter: (value: number) => `R$ ${Math.round(value).toLocaleString("pt-BR")}`,
+        formatter: (value: number) => i18n.money(value, wholeReais),
       },
       splitLine: {
         show: true,
@@ -186,14 +192,14 @@ export function buildBoxOption(salaryBoxByEducation: EmptyAwareRows<SalaryBoxEdu
   };
 }
 
-export function buildSeriesOption(timeseriesSaldo: EmptyAwareRows<TimeseriesSaldoRow> | null) {
+export function buildSeriesOption(timeseriesSaldo: EmptyAwareRows<TimeseriesSaldoRow> | null, i18n: ChartI18n) {
   return {
     darkMode: true,
     backgroundColor: "transparent",
     tooltip: { trigger: "axis" },
     xAxis: {
       type: "category",
-      data: (timeseriesSaldo?.rows ?? []).map((r) => r.competenciamov),
+      data: (timeseriesSaldo?.rows ?? []).map((r) => i18n.month(r.competenciamov)),
       axisLabel: { color: "#334155" },
     },
     yAxis: {
@@ -201,12 +207,20 @@ export function buildSeriesOption(timeseriesSaldo: EmptyAwareRows<TimeseriesSald
       axisLabel: { color: "#334155" },
       splitLine: { lineStyle: { color: "rgba(51,65,85,0.12)" } },
     },
-    series: [{ type: "line", smooth: true, data: (timeseriesSaldo?.rows ?? []).map((r) => r.saldo_sum), areaStyle: {} }],
+    series: [
+      {
+        type: "line",
+        name: i18n.t("tooltip.saldo"),
+        smooth: true,
+        data: (timeseriesSaldo?.rows ?? []).map((r) => r.saldo_sum),
+        areaStyle: {},
+      },
+    ],
     grid: { left: 56, right: 16, top: 20, bottom: 32 },
   };
 }
 
-export function buildHeatmapOption(heatmapSalarySectorAge: HeatmapSalarySectorAge | null) {
+export function buildHeatmapOption(heatmapSalarySectorAge: HeatmapSalarySectorAge | null, i18n: ChartI18n) {
   const cols = heatmapSalarySectorAge?.cols ?? [];
   const rows = heatmapSalarySectorAge?.rows ?? [];
   const values = heatmapSalarySectorAge?.values ?? [];
@@ -223,10 +237,10 @@ export function buildHeatmapOption(heatmapSalarySectorAge: HeatmapSalarySectorAg
     tooltip: { position: "top" },
     xAxis: {
       type: "category",
-      data: sortedCols,
+      data: sortedCols.map((faixa) => i18n.label("faixa_etaria", faixa)),
       axisLabel: { color: "#334155", rotate: 20 },
     },
-    yAxis: { type: "category", data: rows, axisLabel: { color: "#334155" } },
+    yAxis: { type: "category", data: rows.map((secao) => i18n.label("secao", secao)), axisLabel: { color: "#334155" } },
     visualMap: {
       min: 0,
       max: 5000,
@@ -247,7 +261,7 @@ export function buildHeatmapOption(heatmapSalarySectorAge: HeatmapSalarySectorAg
   };
 }
 
-export function buildTopMunicipiosOption(topMunicipiosMov: EmptyAwareRows<TopBottomRow> | null) {
+export function buildTopMunicipiosOption(topMunicipiosMov: EmptyAwareRows<TopBottomRow> | null, i18n: ChartI18n) {
   const sortedRows = [...(topMunicipiosMov?.rows ?? [])].sort((a, b) => b.saldo_sum - a.saldo_sum);
   return {
     darkMode: true,
@@ -264,12 +278,18 @@ export function buildTopMunicipiosOption(topMunicipiosMov: EmptyAwareRows<TopBot
       data: sortedRows.map((r) => r.municipio),
       axisLabel: { color: "#334155" },
     },
-    series: [{ type: "bar", data: sortedRows.map((r) => r.saldo_sum), itemStyle: { color: "#38bdf8" } }],
+    series: [
+      { type: "bar", name: i18n.t("tooltip.saldo"), data: sortedRows.map((r) => r.saldo_sum), itemStyle: { color: "#38bdf8" } },
+    ],
     grid: { left: 140, right: 16, top: 20, bottom: 20 },
   };
 }
 
-export function buildTreemapOption(treemapData: Array<Record<string, unknown>> | undefined, treemapScale: { min: number; max: number }) {
+export function buildTreemapOption(
+  treemapData: Array<Record<string, unknown>> | undefined,
+  treemapScale: { min: number; max: number },
+  i18n: ChartI18n
+) {
   return {
     darkMode: true,
     backgroundColor: "transparent",
@@ -279,11 +299,11 @@ export function buildTreemapOption(treemapData: Array<Record<string, unknown>> |
         const salarioVal = info.data?.salario;
         const salarioStr =
           salarioVal == null || !Number.isFinite(salarioVal)
-            ? "Não informado na base RAIS"
-            : `R$ ${Number(salarioVal).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
+            ? i18n.t("tooltip.salaryNotReported")
+            : i18n.money(Number(salarioVal));
         const secao = info.data?.secao;
         const titulo = secao && secao !== info.name ? `${secao} › ${info.name}` : info.name;
-        return `${titulo}<br/>Frequência: ${Number(freq).toLocaleString("pt-BR")}<br/>Salário médio: ${salarioStr}`;
+        return `${titulo}<br/>${i18n.t("tooltip.frequency")}: ${i18n.num(Number(freq))}<br/>${i18n.t("tooltip.meanSalary")}: ${salarioStr}`;
       },
     },
     visualMap: {
@@ -298,7 +318,7 @@ export function buildTreemapOption(treemapData: Array<Record<string, unknown>> |
       precision: 0,
       inRange: { color: ["#440154", "#3b528b", "#21918c", "#5ec962", "#fde725"] },
       outOfRange: { color: ["#334155"] },
-      formatter: (value: number) => `R$ ${Math.round(value).toLocaleString("pt-BR")}`,
+      formatter: (value: number) => i18n.money(value, wholeReais),
     },
     series: [
       {
@@ -340,6 +360,196 @@ export function buildTreemapOption(treemapData: Array<Record<string, unknown>> |
           },
         ],
         data: treemapData,
+      },
+    ],
+  };
+}
+
+// ---- Labor demand ------------------------------------------------------------------------
+
+type DemandRow = {
+  ocupacion: string;
+  vacantes: number;
+  contrataciones: number;
+  salario_ofertado: number | null;
+  salario_contratacion: number | null;
+};
+
+export function buildOccupationDemandOption(rows: DemandRow[], i18n: ChartI18n) {
+  const sorted = [...rows].sort((a, b) => b.vacantes - a.vacantes);
+  const labels = sorted.map((r) => i18n.label("ocupacion", r.ocupacion));
+  return {
+    backgroundColor: "transparent",
+    legend: { top: 0, textStyle: { color: "#334155" } },
+    tooltip: {
+      trigger: "axis",
+      axisPointer: { type: "shadow" },
+      formatter: (params: Array<{ dataIndex: number }>) => {
+        const r = sorted[params[0]?.dataIndex ?? 0];
+        if (!r) return "";
+        return [
+          `<b>${i18n.label("ocupacion", r.ocupacion)}</b>`,
+          `${i18n.t("chart.demand.vacancies")}: ${i18n.num(r.vacantes)}`,
+          `${i18n.t("chart.demand.hires")}: ${i18n.num(r.contrataciones)}`,
+          `${i18n.t("chart.demand.offeredWage")}: ${i18n.money(r.salario_ofertado, wholeReais)}`,
+          `${i18n.t("chart.demand.hireWage")}: ${i18n.money(r.salario_contratacion, wholeReais)}`,
+        ].join("<br/>");
+      },
+    },
+    grid: { left: 8, right: 24, top: 36, bottom: 8, containLabel: true },
+    xAxis: {
+      type: "value",
+      axisLabel: { color: "#334155", formatter: (v: number) => i18n.num(v) },
+      splitLine: { lineStyle: { color: "rgba(51,65,85,0.12)" } },
+    },
+    yAxis: {
+      type: "category",
+      inverse: true,
+      data: labels,
+      axisLabel: { color: "#334155", width: 210, overflow: "truncate" },
+    },
+    series: [
+      {
+        name: i18n.t("chart.demand.vacancies"),
+        type: "bar",
+        data: sorted.map((r) => r.vacantes),
+        itemStyle: { color: "#a5b4fc" },
+        barGap: "10%",
+      },
+      {
+        name: i18n.t("chart.demand.hires"),
+        type: "bar",
+        data: sorted.map((r) => r.contrataciones),
+        itemStyle: { color: "#34d399" },
+      },
+    ],
+  };
+}
+
+type OccupationRow = {
+  ocupacion: string;
+  contrataciones: number;
+  desvinculaciones: number;
+  saldo: number;
+  salario_medio: number | null;
+};
+
+export function buildTopOccupationsOption(rows: OccupationRow[], i18n: ChartI18n) {
+  const sorted = [...rows].sort((a, b) => b.contrataciones - a.contrataciones);
+  return {
+    backgroundColor: "transparent",
+    legend: { top: 0, textStyle: { color: "#334155" } },
+    tooltip: {
+      trigger: "axis",
+      axisPointer: { type: "shadow" },
+      formatter: (params: Array<{ dataIndex: number }>) => {
+        const r = sorted[params[0]?.dataIndex ?? 0];
+        if (!r) return "";
+        return [
+          `<b>${i18n.label("ocupacion", r.ocupacion)}</b>`,
+          `${i18n.t("chart.occupations.hires")}: ${i18n.num(r.contrataciones)}`,
+          `${i18n.t("chart.occupations.separations")}: ${i18n.num(r.desvinculaciones)}`,
+          `${i18n.t("tooltip.saldo")}: ${i18n.num(r.saldo)}`,
+          `${i18n.t("tooltip.meanSalary")}: ${i18n.money(r.salario_medio, wholeReais)}`,
+        ].join("<br/>");
+      },
+    },
+    grid: { left: 8, right: 24, top: 36, bottom: 8, containLabel: true },
+    xAxis: {
+      type: "value",
+      axisLabel: { color: "#334155", formatter: (v: number) => i18n.num(Math.abs(v)) },
+      splitLine: { lineStyle: { color: "rgba(51,65,85,0.12)" } },
+    },
+    yAxis: {
+      type: "category",
+      inverse: true,
+      data: sorted.map((r) => i18n.label("ocupacion", r.ocupacion)),
+      axisLabel: { color: "#334155", width: 210, overflow: "truncate" },
+    },
+    series: [
+      {
+        name: i18n.t("chart.occupations.hires"),
+        type: "bar",
+        stack: "flow",
+        data: sorted.map((r) => r.contrataciones),
+        itemStyle: { color: "#34d399" },
+      },
+      {
+        name: i18n.t("chart.occupations.separations"),
+        type: "bar",
+        stack: "flow",
+        data: sorted.map((r) => -r.desvinculaciones),
+        itemStyle: { color: "#fda4af" },
+      },
+    ],
+  };
+}
+
+export function buildOccupationByCountryOption(
+  data: { rows: string[]; cols: string[]; values: Array<Array<number | null>> },
+  i18n: ChartI18n
+) {
+  // Countries across the top, occupations down the side (long names read better there).
+  const countries = data.rows;
+  const occupations = data.cols;
+  const points: Array<[number, number, number]> = [];
+  let max = 0;
+  data.values.forEach((row, ci) =>
+    row.forEach((v, oi) => {
+      if (v == null) return;
+      points.push([ci, oi, v]);
+      max = Math.max(max, v);
+    })
+  );
+  return {
+    backgroundColor: "transparent",
+    tooltip: {
+      formatter: (p: { value: [number, number, number] }) => {
+        const [ci, oi, v] = p.value;
+        const country = i18n.label("pais", countries[ci] ?? "");
+        return `<b>${i18n.label("ocupacion", occupations[oi] ?? "")}</b><br/>${i18n.num(v, {
+          maximumFractionDigits: 1,
+        })}% ${i18n.t("chart.occCountry.share", { country })}`;
+      },
+    },
+    grid: { left: 8, right: 16, top: 8, bottom: 56, containLabel: true },
+    xAxis: {
+      type: "category",
+      position: "top",
+      data: countries.map((c) => i18n.label("pais", c)),
+      axisLabel: { color: "#334155" },
+      splitArea: { show: true },
+    },
+    yAxis: {
+      type: "category",
+      inverse: true,
+      data: occupations.map((o) => i18n.label("ocupacion", o)),
+      axisLabel: { color: "#334155", width: 210, overflow: "truncate" },
+      splitArea: { show: true },
+    },
+    visualMap: {
+      min: 0,
+      max: Math.max(5, Math.ceil(max)),
+      calculable: false,
+      orient: "horizontal",
+      left: "center",
+      bottom: 0,
+      itemHeight: 140,
+      text: [`${Math.max(5, Math.ceil(max))}%`, "0%"],
+      textStyle: { color: "#334155" },
+      inRange: { color: ["#eef2ff", "#818cf8", "#3730a3"] },
+    },
+    series: [
+      {
+        type: "heatmap",
+        // Light text on the darkest cells so the percentages stay readable.
+        data: points.map((value) => ({ value, label: { color: value[2] > max * 0.55 ? "#ffffff" : "#0f172a" } })),
+        label: {
+          show: true,
+          formatter: (p: { value: [number, number, number] }) => `${Math.round(p.value[2])}%`,
+          fontSize: 11,
+        },
+        emphasis: { itemStyle: { borderColor: "#0f172a", borderWidth: 1 } },
       },
     ],
   };
